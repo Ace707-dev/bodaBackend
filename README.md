@@ -17,7 +17,7 @@ npm run start:dev
 - `POST /media/presigned-url` — pide una URL firmada para subir una foto directo a R2.
 - `POST /media/presigned-urls` — firma entre 1 y 10 fotos. Recibe `{ guestName, files: [{ fileName, contentType, sizeBytes }] }` y devuelve `{ uploads: [...] }` en el mismo orden.
 - `GET /media` — lista las fotos de R2 con un caché en memoria de 60 segundos.
-- `GET /health` — healthcheck para Railway.
+- `GET /health` — estado de la API y de la ventana de fotos (`photoUpload.phase` y `photoUpload.opensAt`). La invitación usa la misma consulta para despertar Render y consultar la apertura.
 
 ## Flujo de subida de fotos desde el frontend
 

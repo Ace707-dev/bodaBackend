@@ -6,5 +6,6 @@ import { R2Service } from './r2.service';
 @Module({
   controllers: [MediaController],
   providers: [MediaService, R2Service],
+  exports: [MediaService],
 })
 export class MediaModule {}

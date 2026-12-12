@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { R2Service } from './r2.service';
 import { RequestUploadUrlDto, RequestUploadUrlsDto, UploadPhotoDto } from './dto/request-upload-url.dto';
@@ -12,6 +12,7 @@ const CONTENT_TYPE_EXTENSION: Record<string, string> = {
 };
 const UPLOAD_URL_TTL_SECONDS = 300;
 const GALLERY_CACHE_TTL_MS = 60_000;
+type UploadPhase = 'scheduled' | 'open' | 'closed' | 'unavailable';
 
 @Injectable()
 export class MediaService {
@@ -23,27 +24,33 @@ export class MediaService {
     private readonly config: ConfigService,
   ) {}
 
-  /**
-   * Punto de control central: nadie sube fotos fuera de la ventana del
-   * evento, sin importar lo que diga el frontend. Esto se valida SIEMPRE
-   * en el backend (ver PROJECT.md sección 6, punto 3).
-   */
-  private assertUploadWindowIsOpen(): void {
-    const openAt = new Date(this.config.get<string>('UPLOAD_WINDOW_OPEN_AT')!);
+  getUploadAvailability(now = Date.now()): { phase: UploadPhase; opensAt: string | null } {
+    const openAt = Date.parse(this.config.get<string>('UPLOAD_WINDOW_OPEN_AT') ?? '');
     const closeAtRaw = this.config.get<string>('UPLOAD_WINDOW_CLOSE_AT');
-    const now = new Date();
+    const closeAt = closeAtRaw ? Date.parse(closeAtRaw) : undefined;
 
-    if (now < openAt) {
-      throw new ForbiddenException(
-        `La galería aún no está abierta para subir fotos. Abre el ${openAt.toISOString()}.`,
-      );
+    if (!Number.isFinite(openAt) || (closeAt !== undefined && (!Number.isFinite(closeAt) || closeAt <= openAt))) {
+      return { phase: 'unavailable', opensAt: null };
     }
 
-    if (closeAtRaw) {
-      const closeAt = new Date(closeAtRaw);
-      if (now > closeAt) {
-        throw new ForbiddenException('La ventana para subir fotos ya cerró.');
-      }
+    const opensAt = new Date(openAt).toISOString();
+    if (now < openAt) return { phase: 'scheduled', opensAt };
+    if (closeAt !== undefined && now >= closeAt) return { phase: 'closed', opensAt };
+    return { phase: 'open', opensAt };
+  }
+
+  private assertUploadWindowIsOpen(): void {
+    const { phase, opensAt } = this.getUploadAvailability();
+    if (phase === 'scheduled') {
+      throw new ForbiddenException(
+        `La galería aún no está abierta para subir fotos. Abre el ${opensAt}.`,
+      );
+    }
+    if (phase === 'closed') {
+      throw new ForbiddenException('La ventana para subir fotos ya cerró.');
+    }
+    if (phase === 'unavailable') {
+      throw new ServiceUnavailableException('La subida de fotos no está disponible en este momento.');
     }
   }
 
