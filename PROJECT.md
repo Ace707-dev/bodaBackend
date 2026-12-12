@@ -73,10 +73,11 @@ PORT=
 | `POST` | `/rsvp` | Recibe confirmación de asistencia, valida payload, envía email vía Resend. No guarda nada. |
 | `GET` | `/calendar/ics` | Devuelve el archivo `.ics` del evento para descarga/import a calendario. |
 | `POST` | `/media/presigned-url` | Valida ventana de subida + límites, genera y devuelve una presigned URL de R2 para que el cliente suba una foto directo. |
+| `POST` | `/media/presigned-urls` | Firma de una a diez fotos por petición. El formulario admite 50 fotos por selección y solicita la siguiente tanda al terminar la anterior. |
 | `GET` | `/media` | Lista las fotos ya subidas (para mostrar la galería) — lee directo de R2 (list objects) o de un índice simple si se decide cachear. |
 | `GET` | `/health` | Healthcheck simple para Railway. |
 
-> Nota: como no hay base de datos, `GET /media` debe listar objetos directamente del bucket de R2 (operación Class B), no de una tabla. Confirmar con el humano si se requiere paginación si la lista crece.
+> `GET /media` lista los objetos del bucket de R2 (operación de Clase A). El backend conserva el listado en memoria durante 60 segundos y comparte una sola consulta entre las peticiones simultáneas.
 
 ## 6. Protecciones de costo / resiliencia (obligatorias, no opcionales)
 
@@ -85,7 +86,7 @@ Esto no es "nice to have" — el humano tiene preocupación explícita por que e
 1. **Rate limiting** en todos los endpoints públicos (`@nestjs/throttler` o equivalente), especialmente `/rsvp` y `/media/presigned-url`.
 2. **Nunca** recibir el archivo de imagen completo en el backend — si algún endpoint hace `multipart/form-data` con el archivo en sí, es un error de diseño, corregir a presigned URL.
 3. **Validar la ventana de subida en el backend**, no solo en el frontend (el frontend puede ser bypasseado).
-4. **Límite de tamaño y cantidad de archivos** por invitado (a definir cantidad exacta con el humano — placeholder: 10 fotos, 20MB máx por foto).
+4. **Tamaño máximo de 5 MB por foto**, validado antes de firmar y aplicado por R2 mediante el tamaño exacto en la firma. El límite total por invitación requiere un identificador verificable y sigue pendiente.
 5. Documentar en README cómo configurar el **spending limit de Railway** (esto se hace en el dashboard de Railway, no en código, pero debe quedar como paso pendiente de checklist de despliegue).
 
 ## 7. Checklist de verificación continua (correr en cada sesión de trabajo)

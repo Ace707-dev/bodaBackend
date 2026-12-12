@@ -37,21 +37,25 @@ export class R2Service {
   async getUploadPresignedUrl(
     objectKey: string,
     contentType: string,
-    expiresInSeconds = 300,
+    sizeBytes: number,
+    expiresInSeconds: number,
   ): Promise<string> {
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: objectKey,
       ContentType: contentType,
+      ContentLength: sizeBytes,
     });
-    return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
+    return getSignedUrl(this.client, command, {
+      expiresIn: expiresInSeconds,
+      signableHeaders: new Set(['content-type', 'content-length']),
+    });
   }
 
   /**
    * Lista las fotos ya subidas para armar la galería.
    * Como no hay base de datos, R2 ES la fuente de verdad de qué fotos existen.
-   * Esto es una operación Class B — barata y dentro del free tier para el
-   * volumen de una boda.
+   * ListObjectsV2 es una operación de Clase A; MediaService cachea el listado.
    */
   async listPhotos(prefix = 'photos/'): Promise<string[]> {
     const command = new ListObjectsV2Command({

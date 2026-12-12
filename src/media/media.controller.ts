@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { MediaService } from './media.service';
-import { RequestUploadUrlDto } from './dto/request-upload-url.dto';
+import { RequestUploadUrlDto, RequestUploadUrlsDto } from './dto/request-upload-url.dto';
 
 @Controller('media')
 export class MediaController {
@@ -14,6 +14,13 @@ export class MediaController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async requestUploadUrl(@Body() dto: RequestUploadUrlDto) {
     return this.mediaService.requestUploadUrl(dto);
+  }
+
+  @Post('presigned-urls')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async requestUploadUrls(@Body() dto: RequestUploadUrlsDto) {
+    return this.mediaService.requestUploadUrls(dto);
   }
 
   @Get()
